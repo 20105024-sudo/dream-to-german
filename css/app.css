@@ -100,3 +100,4 @@ label.f{display:grid;gap:5px;font-weight:600}label.f small{font-weight:400;color
 dialog{border:2px solid var(--ink);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;max-width:min(460px,calc(100vw - 32px));width:100%}dialog::backdrop{background:#0008}
 @media(prefers-reduced-motion:no-preference){.btn,.plate,.opt{transition:transform .12s,border-color .12s}.pop{animation:pop .28s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.3}}}
 .list.card{padding:6px 20px}.list.card li:first-child{border-top:0}.bar i[style="width:0%"]{border:0}
+.numout{min-width:0;overflow-wrap:anywhere}.row>.numout{flex:0 1 auto;max-width:100%}

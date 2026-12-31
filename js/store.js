@@ -81,7 +81,7 @@ export async function resetPassword(username, code, password) {
   await signIn(username, password); return r.recovery;
 }
 export async function signOut() {
-  clearTimeout(timer); await push(); const left = pending();
+  clearTimeout(timer); await push(); if (pending()) await push(); clearTimeout(timer); const left = pending();
   try { await call('/auth/v1/logout?scope=local', { method: 'POST' }); } catch { /* already expired */ }
   if (!left) localStorage.removeItem(slot()); // keep the copy only when something could not be uploaded
   session = null; localStorage.removeItem('dtg:session'); st = { ...empty(), ...load(slot(), {}) }; dispatchEvent(new CustomEvent('dtg:user'));
@@ -93,7 +93,8 @@ export async function deleteAccount() {
 export const pending = () => Object.values(st.dirty).reduce((n, o) => n + Object.keys(o).length, 0) + (st.settingsDirty ? 1 : 0);
 
 let pushing;
-export function push() { return pushing ||= doPush().finally(() => { pushing = null; }); }
+/** Uploads what changed. Anything that changes during an upload goes up in the next one. */
+export function push() { return pushing ||= doPush().finally(() => { pushing = null; if (session && pending() && sync.state === 'saved') { clearTimeout(timer); timer = setTimeout(push, 1500); } }); }
 async function doPush() {
   if (!session || !pending()) return;
   const uid = session.uid, s = st; sync.state = 'saving'; tell();
@@ -107,9 +108,8 @@ async function doPush() {
   try {
     await up('cards', Object.keys(s.dirty.cards), (id) => ({ item_id: id, ...s.cards[id] }), 'user_id,item_id');
     await up('progress', Object.keys(s.dirty.progress), (k) => ({ key: k, ...s.progress[k] }), 'user_id,key');
-    await up('daily', Object.keys(s.dirty.daily).filter((d) => s.daily[d][device]), (d) => ({ day: d, device, ...s.daily[d][device] }), 'user_id,day,device');
-    s.dirty.daily = {};
-    if (s.settingsDirty) { await call(`/rest/v1/profiles?user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { settings: s.settings } }); s.settingsDirty = false; }
+    await up('daily', (Object.keys(s.dirty.daily).forEach((d) => { if (!s.daily[d]?.[device]) delete s.dirty.daily[d]; }), Object.keys(s.dirty.daily)), (d) => ({ day: d, device, ...s.daily[d][device] }), 'user_id,day,device');
+    if (s.settingsDirty) { const sentSettings = JSON.stringify(s.settings); await call(`/rest/v1/profiles?user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { settings: s.settings } }); if (JSON.stringify(s.settings) === sentSettings) s.settingsDirty = false; }
     if (session?.uid === uid) { keep(slot(), s); sync.state = 'saved'; sync.at = Date.now(); }
   } catch (e) { sync.state = e.signedOut ? 'signedout' : 'offline'; }
   tell();

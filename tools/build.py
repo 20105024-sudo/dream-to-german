@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Builds content/ and art/ from the shared course folder and records missing audio.
 
-  python3 tools/build.py /path/to/course [--audio /path/to/say.py]
+  python3 tools/build.py /path/to/course [--audio /path/to/say.py] [--levels A1,A2]
 
 content/ holds what the site reads. Audio files are named by voice and a hash of the text
 (the same hash as js/util.js), so changing a sentence records only that sentence again."""
 import json, sys, os, re, shutil, subprocess, glob, unicodedata
 SRC = sys.argv[1]; OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(OUT)
-VOICES = {'mira': 'kerstin', 'krueger': 'kerstin', 'frau': 'kerstin', 'nusrat': 'ramona', 'gerda': 'ramona', 'yilmaz': 'ramona', 'verkaeufer': 'ramona', 'jonas': 'karlsson', 'kwame': 'karlsson', 'mann': 'karlsson', 'arzt': 'karlsson', 'durchsage': 'kerstin'}
+VOICES = {'mira': 'kerstin', 'krueger': 'kerstin', 'frau': 'kerstin', 'nusrat': 'ramona', 'gerda': 'ramona', 'yilmaz': 'ramona', 'brandt': 'ramona', 'kalle': 'karlsson', 'verkaeufer': 'ramona', 'jonas': 'karlsson', 'kwame': 'karlsson', 'mann': 'karlsson', 'arzt': 'karlsson', 'durchsage': 'kerstin'}
+LEVELS = sys.argv[sys.argv.index('--levels') + 1].split(',') if '--levels' in sys.argv else None
 load = lambda p: json.load(open(p, encoding='utf-8'))
 def dump(p, d): os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 def u32(x): return x & 0xffffffff
@@ -32,6 +33,7 @@ course = load(f'{SRC}/course.json'); chars = load(f'{SRC}/characters.json'); wor
 for c in chars: art.add(c['face']); art.update(c['poses'].values())
 for u in course['units']:
     p = f"{SRC}/units/{u['id']}.json"; u['ready'] = os.path.exists(p); u.pop('file', None)
+    if LEVELS and u['level'] not in LEVELS: u['ready'] = False  # still being written
     if not u['ready']: continue
     try: d = load(p)
     except ValueError as e: problems.append(f"{u['id']}: unreadable ({e})"); u['ready'] = False; continue
@@ -72,13 +74,24 @@ for u in course['units']:
     for x in d.get('exam') or []:
         for q in x.get('items') or []:
             if q.get('answer') and q['type'] == 'speak': say(q['answer'] if isinstance(q['answer'], str) else ' '.join(q['answer']))
+course['exams'] = []
+for p in sorted(glob.glob(f'{SRC}/extra/exam-*.json')):
+    d = load(p); k = re.search(r'exam-(.+)\.json', p)[1]; dump(f'content/exams/{k}.json', d); course['exams'].append({'id': k, 'title': d['title'], 'level': d['level']})
+    for s in d.get('listening') or []:
+        for l in s['lines']: say(l['de'], VOICES.get(l['speaker'], 'thorsten'))
+        n = sum(l['de'].startswith('Nummer ') for l in s['lines']); q = [x for x in d['exam'] if x['part'] == s['title']['de']]
+        if not q or len(q[0]['items']) != n: problems.append(f"exam {k}: {s['title']['de']} has {n} recordings for {len(q[0]['items']) if q else 0} questions")
+    for x in d['exam']:
+        for q in x['items']:
+            if q['type'] in ('mc', 'tf') and q['answer'] not in q['options']: problems.append(f"exam {k}: answer not among options: {q['prompt']}")
+            if q['type'] in ('write', 'speak'): say(q['answer'])
 course['characters'] = {c['id']: {k: v for k, v in c.items() if k != 'id'} for c in chars}; course['voices'] = VOICES
 dump('content/course.json', course); dump('content/words.json', words)
 
 NAMES = dict(A='Ah', B='Beh', C='Zeh', D='Deh', E='Eh', F='Eff', G='Geh', H='Hah', I='Ih', J='Jott', K='Kah', L='Ell', M='Emm', N='Enn', O='Oh', P='Peh', Q='Kuh', R='Err', S='Ess', T='Teh', U='Uh', V='Vau', W='Weh', X='Ix', Y='Ypsilon', Z='Zett')
 NAMES.update({'Ä': 'Äh', 'Ö': 'Öh', 'Ü': 'Üh', 'ß': 'Eszett'})
 sounds = load(f'{SRC}/sounds.json')
-for a in sounds['alphabet']: k = a['letter'].split()[0]; a['audio'] = NAMES.get(k, k); say(a['audio']); say(a['word']['de'])
+for a in sounds['alphabet']: k = a['letter'].split()[0]; a['audio'] = NAMES.get(k, k); say(a['audio']); say(a['word']['de']); [say(x['de']) for x in a.get('more') or []]; a.get('code') and say(f"{a['audio']} wie {a['code']}")
 for r in sounds['rules']:
     for x in r['examples']: say(x['de'])
 dump('content/sounds.json', sounds)
@@ -115,7 +128,7 @@ for a in sorted(art):
         if not os.path.exists(f'art/{a}') or open(p, 'rb').read() != open(f'art/{a}', 'rb').read(): shutil.copyfile(p, f'art/{a}')
     else: problems.append(f'missing picture {a}')
 have = {p[6:] for p in glob.glob('audio/*/*.mp3')}
-for old in have - set(jobs): os.remove('audio/' + old)
+for old in have - set(jobs) if not LEVELS else (): os.remove('audio/' + old)
 todo = [j for f, j in jobs.items() if f not in have]
 print(sum(u['ready'] for u in course['units']), 'lessons,', len(words), 'cards,', len(jobs), 'recordings,', len(todo), 'to make')
 if '--audio' in sys.argv and todo:

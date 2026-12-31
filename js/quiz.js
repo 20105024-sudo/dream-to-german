@@ -92,7 +92,7 @@ const KINDS = {
 export function speaker(el, q, done) {
   let url;
   const draw = (msg = '') => { el.innerHTML = html`<div class="stack">${q.show === false ? '' : html`<div><div class="ask de" lang="de">${q.text}</div>${sayAs(q)}<div>${tr(q)}</div></div>`}
-    <div class="row">${sayBtn(q.text, q.voice)}${sayBtn(q.text, q.voice, true)}${audio.canHear ? html`<button type="button" class="btn go" data-hear>Speak now</button>` : ''}${audio.canRecord ? html`<button type="button" class="btn" data-rec>Record me</button>` : ''}<button type="button" class="link" data-skip>I said it aloud</button></div><div data-out aria-live="polite">${msg}</div></div>`.s;
+    <div class="row">${q.exam ? '' : html`${sayBtn(q.text, q.voice)}${sayBtn(q.text, q.voice, true)}`}${audio.canHear && !q.exam && !q.free ? html`<button type="button" class="btn go" data-hear>Speak now</button>` : ''}${audio.canRecord ? html`<button type="button" class="btn" data-rec>Record me</button>` : ''}${q.exam ? '' : raw('<button type="button" class="link" data-skip>I said it aloud</button>')}</div><div data-out aria-live="polite">${msg}</div></div>`.s;
     $('[data-hear]', el)?.addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Listening …';
       try { const got = await audio.hear(); if (!got.length) { draw('I did not hear anything. Go a little closer to the microphone.'); return; }
         const best = got.map((g) => ({ g, w: heardWords(q.text, g) })).sort((a, z) => z.w.filter((x) => x.ok).length - a.w.filter((x) => x.ok).length)[0], n = best.w.filter((x) => x.ok).length, ok = n / best.w.length >= 0.75;
@@ -100,9 +100,9 @@ export function speaker(el, q, done) {
         $('[data-ok]', el)?.addEventListener('click', () => done(true, 'A German speaker would understand you.'));
       } catch (x) { draw(x.message === 'not-allowed' ? 'The microphone is blocked. Allow it in the browser’s site settings.' : 'Speech checking does not work in this browser right now. Record yourself and compare instead.'); } });
     let stop; $('[data-rec]', el)?.addEventListener('click', async (e) => { const b = e.currentTarget;
-      if (stop) { url && URL.revokeObjectURL(url); url = await stop(); stop = null; b.textContent = 'Record again'; $('[data-out]', el).innerHTML = `<p>Listen to both, one after the other.</p><audio controls src="${url}" style="width:100%"></audio>`; return; }
+      if (stop) { url && URL.revokeObjectURL(url); url = await stop(); stop = null; b.textContent = 'Record again'; $('[data-out]', el).innerHTML = `<p>Your recording:</p><audio controls src="${url}" style="width:100%"></audio>`; return; }
       try { stop = await audio.record(); b.textContent = 'Stop'; } catch { draw('The microphone is blocked. Allow it in the browser’s site settings.'); } });
-    $('[data-skip]', el).addEventListener('click', () => done(true, 'Good. Loud practice counts most.'));
+    $('[data-skip]', el)?.addEventListener('click', () => done(true, 'Good. Loud practice counts most.'));
   };
   draw();
 }

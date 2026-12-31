@@ -8,7 +8,7 @@ import * as audio from './audio.js';
 export function fromCourse(x) {
   const ask = { ask: x.prompt, bn: x.promptBn, why: x.explain, id: x.id };
   if (x.type === 'mc') return { ...ask, t: 'choice', options: shuffle(x.options), a: x.answer };
-  if (x.type === 'tf') return { ...ask, t: 'choice', options: x.options || ['Richtig', 'Falsch'], a: x.answer };
+  if (x.type === 'tf') return { ...ask, label: 'True or false? Richtig = true, Falsch = false', t: 'choice', options: x.options || ['Richtig', 'Falsch'], a: x.answer };
   if (x.type === 'gap') return { ...ask, t: 'gap', a: [].concat(x.answer) };
   if (x.type === 'order') return { ...ask, t: 'order', words: x.words, a: x.answer };
   if (x.type === 'match') return { ...ask, ask: x.prompt || 'Match the pairs.', t: 'match', pairs: x.pairs };
@@ -16,7 +16,9 @@ export function fromCourse(x) {
   if (x.type === 'tr') return { ...ask, t: 'type', label: 'Say it in German.', a: [x.answer] };
   return null;
 }
-const praise = ['Genau!', 'Richtig!', 'Super!', 'Stimmt!', 'Sehr gut!', 'Perfekt!'];
+const praise = [['Genau!', 'Exactly!'], ['Richtig!', 'Right!'], ['Super!', 'Great!'], ['Stimmt!', 'That is right!'], ['Sehr gut!', 'Very good!'], ['Perfekt!', 'Perfect!']];
+
+const cheer = () => { const [de, en] = praise[Math.floor(Math.random() * praise.length)]; return html`<b lang="de">${de}</b> <span class="mute">${en}</span>`; };
 
 /** opts: onDone({right,total}), onAnswer(q, firstTryRight), again (default true) */
 export function quiz(el, qs, opts = {}) {
@@ -36,7 +38,7 @@ export function quiz(el, qs, opts = {}) {
       if (it.first) { opts.onAnswer?.(q, ok); if (ok) right++; bump({ xp: ok ? 3 : 1 }); }
       if (ok || opts.again === false) done++; else queue.push({ q, first: false });
       const fb = $('[data-fb]', el);
-      fb.innerHTML = html`<div class="fb ${ok ? 'ok' : 'no'}"><p><b>${ok ? praise[Math.floor(Math.random() * praise.length)] : 'Noch nicht.'}</b> ${note || ''}</p>${solution ? html`<p class="row"><span lang="de" class="de">${solution}</span>${q.sol !== false ? sayBtn(q.solSay || solution, q.voice) : ''}</p>` : ''}${q.why ? html`<div>${md(q.why)}</div>` : ''}</div><button class="btn go" style="width:100%;margin-top:14px" data-next>Weiter</button>`.s;
+      fb.innerHTML = html`<div class="fb ${ok ? 'ok' : 'no'}"><p>${ok ? cheer() : html`<b>Not yet.</b>`} ${note || ''}</p>${solution ? html`<p class="row"><span lang="de" class="de">${solution}</span>${q.sol !== false ? sayBtn(q.solSay || solution, q.voice) : ''}</p>` : ''}${q.why ? html`<div>${md(q.why)}</div>` : ''}</div><button class="btn go" style="width:100%;margin-top:14px" data-next>Next</button>`.s;
       const n = $('[data-next]', el); n.addEventListener('click', next); n.focus({ preventScroll: true }); fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     KINDS[q.t](body, q, finish);
@@ -53,14 +55,14 @@ const KINDS = {
     }));
   },
   type(el, q, finish) {
-    el.innerHTML = html`<label class="sr" for="ans">Your answer</label><input id="ans" type="text" lang="de" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Auf Deutsch …"><div class="row between">${umlauts()}<button class="btn go">Prüfen</button></div>`.s;
+    el.innerHTML = html`<label class="sr" for="ans">Your answer</label><input id="ans" type="text" lang="de" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Type it in German"><div class="row between">${umlauts()}<button class="btn go">Check</button></div>`.s;
     const i = $('input', el); bindKeys(el, i); i.focus({ preventScroll: true });
     el.addEventListener('submit', () => { if (!i.value.trim()) return i.focus(); const r = compare(i.value, q.a); i.disabled = true; $('.btn', el).disabled = true;
       finish(r === 'ok' || r === 'case', r === 'case' ? 'Watch the capital letters: nouns start with one.' : r === 'umlaut' ? 'Only the dots or the ß are missing.' : '', q.a[0]); });
   },
   gap(el, q, finish) {
     const parts = q.ask.split('___'); const n = Math.max(0, parts.length - 1);
-    el.innerHTML = html`<p class="ask" lang="de" style="line-height:2.3">${parts.map((p, i) => html`${p}${i < n ? html`<input type="text" aria-label="Gap ${i + 1}" lang="de" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="display:inline-block;width:${Math.max(4, (q.a[i] || '').length + 3)}ch;min-height:42px;padding:4px 9px">` : ''}`)}</p><div class="row between">${umlauts()}<button class="btn go">Prüfen</button></div>`.s;
+    el.innerHTML = html`<p class="ask" lang="de" style="line-height:2.3">${parts.map((p, i) => html`${p}${i < n ? html`<input type="text" aria-label="Gap ${i + 1}" lang="de" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="display:inline-block;width:${Math.max(4, (q.a[i] || '').length + 3)}ch;min-height:42px;padding:4px 9px">` : ''}`)}</p><div class="row between">${umlauts()}<button class="btn go">Check</button></div>`.s;
     const ins = $$('input', el); let cur = ins[0]; ins.forEach((i) => i.addEventListener('focus', () => { cur = i; }));
     $$('[data-k]', el).forEach((b) => b.addEventListener('click', () => { cur.setRangeText(b.dataset.k, cur.selectionStart, cur.selectionEnd, 'end'); cur.focus(); })); ins[0]?.focus({ preventScroll: true });
     el.addEventListener('submit', () => { const empty = ins.find((i) => !i.value.trim()); if (empty) return empty.focus();
@@ -70,7 +72,7 @@ const KINDS = {
   order(el, q, finish) {
     const tiles = shuffle(q.words.map((w, i) => ({ w, i }))); let out = [];
     const end = (q.a.match(/[.?!]$/) || [''])[0];
-    const draw = () => { el.innerHTML = html`<div class="tiles drop" lang="de">${out.map((t) => html`<button type="button" class="tile" data-i="${t.i}">${t.w}</button>`)}${out.length === tiles.length ? html`<span class="ask" style="align-self:center">${end}</span>` : ''}</div><div class="tiles" lang="de">${tiles.filter((t) => !out.includes(t)).map((t) => html`<button type="button" class="tile" data-i="${t.i}">${t.w}</button>`)}</div><button class="btn go" ${out.length === tiles.length ? '' : raw('disabled')}>Prüfen</button>`.s;
+    const draw = () => { el.innerHTML = html`<div class="tiles drop" lang="de">${out.map((t) => html`<button type="button" class="tile" data-i="${t.i}">${t.w}</button>`)}${out.length === tiles.length ? html`<span class="ask" style="align-self:center">${end}</span>` : ''}</div><div class="tiles" lang="de">${tiles.filter((t) => !out.includes(t)).map((t) => html`<button type="button" class="tile" data-i="${t.i}">${t.w}</button>`)}</div><button class="btn go" ${out.length === tiles.length ? '' : raw('disabled')}>Check</button>`.s;
       $$('.tile', el).forEach((b) => b.addEventListener('click', () => { const t = tiles.find((x) => x.i === +b.dataset.i); out = out.includes(t) ? out.filter((x) => x !== t) : [...out, t]; draw(); $(`[data-i="${t.i}"]`, el)?.focus({ preventScroll: true }); })); };
     draw(); el.addEventListener('submit', () => { if (out.length < tiles.length) return; const r = compare(out.map((t) => t.w).join(' '), q.a); $$('button', el).forEach((b) => { b.disabled = true; }); finish(r !== 'no', '', q.a); });
   },
@@ -90,11 +92,11 @@ const KINDS = {
 export function speaker(el, q, done) {
   let url;
   const draw = (msg = '') => { el.innerHTML = html`<div class="stack">${q.show === false ? '' : html`<div><div class="ask de" lang="de">${q.text}</div>${sayAs(q)}<div>${tr(q)}</div></div>`}
-    <div class="row">${sayBtn(q.text, q.voice)}${sayBtn(q.text, q.voice, true)}${audio.canHear ? html`<button type="button" class="btn go" data-hear>Sprechen</button>` : ''}${audio.canRecord ? html`<button type="button" class="btn" data-rec>Record me</button>` : ''}<button type="button" class="link" data-skip>I said it aloud</button></div><div data-out aria-live="polite">${msg}</div></div>`.s;
-    $('[data-hear]', el)?.addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Ich höre zu …';
+    <div class="row">${sayBtn(q.text, q.voice)}${sayBtn(q.text, q.voice, true)}${audio.canHear ? html`<button type="button" class="btn go" data-hear>Speak now</button>` : ''}${audio.canRecord ? html`<button type="button" class="btn" data-rec>Record me</button>` : ''}<button type="button" class="link" data-skip>I said it aloud</button></div><div data-out aria-live="polite">${msg}</div></div>`.s;
+    $('[data-hear]', el)?.addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Listening …';
       try { const got = await audio.hear(); if (!got.length) { draw('I did not hear anything. Go a little closer to the microphone.'); return; }
         const best = got.map((g) => ({ g, w: heardWords(q.text, g) })).sort((a, z) => z.w.filter((x) => x.ok).length - a.w.filter((x) => x.ok).length)[0], n = best.w.filter((x) => x.ok).length, ok = n / best.w.length >= 0.75;
-        draw(html`<p class="heard ask" lang="de">${best.w.map((x) => html`<span class="${x.ok ? 'y' : 'n'}">${x.w}</span> `)}</p><p class="mute">Understood: „${best.g}“</p>${ok ? html`<button type="button" class="btn go" data-ok>Weiter</button>` : html`<p>${n} of ${best.w.length} words were clear. Listen slowly, then try again.</p>`}`);
+        draw(html`<p class="heard ask" lang="de">${best.w.map((x) => html`<span class="${x.ok ? 'y' : 'n'}">${x.w}</span> `)}</p><p class="mute">Understood: „${best.g}“</p>${ok ? html`<button type="button" class="btn go" data-ok>Next</button>` : html`<p>${n} of ${best.w.length} words were clear. Listen slowly, then try again.</p>`}`);
         $('[data-ok]', el)?.addEventListener('click', () => done(true, 'A German speaker would understand you.'));
       } catch (x) { draw(x.message === 'not-allowed' ? 'The microphone is blocked. Allow it in the browser’s site settings.' : 'Speech checking does not work in this browser right now. Record yourself and compare instead.'); } });
     let stop; $('[data-rec]', el)?.addEventListener('click', async (e) => { const b = e.currentTarget;

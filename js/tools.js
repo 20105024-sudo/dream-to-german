@@ -1,14 +1,15 @@
 // The workshop: alphabet, numbers, maths, long words, prefixes.
-import { html, $, $$, numParts, numToDe, shuffle } from './util.js';
-import { data, tr, sayAs, sayBtn, meaning, toast } from './ui.js';
+import { html, raw, $, $$, numParts, numToDe, shuffle } from './util.js';
+import { data, T, tr, sayAs, sayBtn, meaning, toast } from './ui.js';
+import * as store from './store.js';
 import * as audio from './audio.js';
 const head = (t, d) => html`<a class="back" href="#/practice">← Practise</a><h1 tabindex="-1">${t}</h1><p class="mute">${d}</p>`;
 export async function alphabet() {
   const s = await data('sounds');
   return { html: html`${head('Alphabet & sounds', 'German is spelled almost exactly as it sounds. Learn these rules once and you can read every word aloud, even ones you have never seen.')}
-  <div class="abc">${s.alphabet.map((a, i) => html`<button type="button" data-i="${i}"><b lang="de">${a.letter}</b><span class="small mute">${a.say}</span><span class="small mute" lang="bn">${a.sayBn}</span></button>`)}</div><div class="card" data-out aria-live="polite" style="margin:16px 0 30px"><p class="mute" style="margin:0">Tap a letter to hear its name and a word.</p></div>
-  <h2 style="margin-bottom:12px">Sound rules</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))">${s.rules.map((r) => html`<section class="card"><h3><span lang="de">${r.spelling}</span> → ${r.say} · <span lang="bn">${r.sayBn}</span></h3><p class="small">${tr({ en: r.hint, bn: r.hintBn })}</p><ul class="list">${r.examples.map((x) => html`<li>${sayBtn(x.de)}<div><b lang="de">${x.de}</b> ${sayAs(x)}</div></li>`)}</ul></section>`)}</div>`,
-  mount(el) { $$('[data-i]', el).forEach((b) => b.addEventListener('click', async () => { const a = s.alphabet[+b.dataset.i], w = a.word; $$('.abc .on', el).forEach((x) => x.classList.remove('on')); b.classList.add('on');
+  <div class="abc">${s.alphabet.map((a, i) => html`<button type="button" data-i="${i}"><b lang="de">${a.letter}</b><span class="small mute">${a.say}</span><span class="small mute" lang="bn">${a.sayBn}</span></button>`)}</div><div class="card" data-out aria-live="polite" style="margin:16px 0"><p class="mute" style="margin:0">${T('Tap a letter to hear its name and a word. Try at least five.', 'একটা অক্ষরে চাপ দিন: নাম ও একটা শব্দ শুনবেন। অন্তত পাঁচটা চেষ্টা করুন।')}</p></div><p data-go ${store.get('start')?.abc ? '' : raw('hidden')}><a class="btn go" href="#/unit/a1-01/story">Next: your first story</a></p>
+  <h2 style="margin:26px 0 6px">${T('Sound rules', 'উচ্চারণের নিয়ম')}</h2><p class="mute">${T('Not all today. Come back to these while you do the first lessons.', 'সব আজই না। প্রথম পাঠগুলো করতে করতে ফিরে দেখুন।')}</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))">${s.rules.map((r) => html`<section class="card"><h3><span lang="de">${r.spelling}</span> → ${r.say} · <span lang="bn">${r.sayBn}</span></h3><p class="small">${tr({ en: r.hint, bn: r.hintBn })}</p><ul class="list">${r.examples.map((x) => html`<li>${sayBtn(x.de)}<div><b lang="de">${x.de}</b> ${sayAs(x)}</div></li>`)}</ul></section>`)}</div>`,
+  mount(el) { let taps = 0; $$('[data-i]', el).forEach((b) => b.addEventListener('click', async () => { const a = s.alphabet[+b.dataset.i], w = a.word; if (++taps === 5 && !store.get('start')?.abc) { store.set('start', { abc: 1 }); store.bump({ xp: 5 }); $('[data-go]', el).hidden = false; } $$('.abc .on', el).forEach((x) => x.classList.remove('on')); b.classList.add('on');
     $('[data-out]', el).innerHTML = html`<div class="row"><span style="font-size:3rem">${w.emoji}</span><div><div class="numout" lang="de">${w.de}</div>${sayAs(w)}<div class="mute">${w.en}</div></div>${sayBtn(a.audio)}${sayBtn(w.de)}</div>`.s; if (await audio.say(a.audio)) audio.say(w.de); })); } };
 }
 const coloured = (n) => html`${numParts(n).map(([k, t]) => html`<span class="${k === 'big' ? 'big-n' : k}">${t}</span>`)}`;

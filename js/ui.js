@@ -15,6 +15,12 @@ export function tr(o, cls = '') {
   const h = settings().help, en = h !== 'bn' && o.en, bn = h !== 'en' && o.bn;
   return html`${en ? html`<span class="en ${cls}">${o.en}</span>` : ''}${en && bn ? raw('<br>') : ''}${bn ? html`<span class="bn ${cls}" lang="bn">${o.bn}</span>` : (!en && o.en ? html`<span class="en ${cls}">${o.en}</span>` : '')}`;
 }
+/** Interface text: English first, Bangla under it; follows the help language. */
+export const T = (en, bn) => { const h = settings().help; return h === 'bn' && bn ? html`<span lang="bn">${bn}</span>` : h === 'both' && bn ? html`${en}<small class="ub" lang="bn">${bn}</small>` : html`${en}`; };
+/** Short interface text for buttons: one language only. */
+export const B = (en, bn) => settings().help === 'bn' && bn ? bn : en;
+/** A little German on the side, always with its sound. */
+export const bit = (de, say) => html`<span class="bit"><span lang="de">${de}</span>${say ? html` <span class="sayas">[${say}]</span>` : ''}</span>`;
 export const meaning = (o) => { const h = settings().help; return h === 'bn' ? o.bn || o.en : h === 'en' || !o.bn ? o.en : `${o.en} · ${o.bn}`; };
 /** Pronunciation in brackets: Latin and Bangla. */
 export function sayAs(o) {
@@ -45,7 +51,8 @@ export async function lookup(w) {
 document.addEventListener('click', async (e) => {
   const s = e.target.closest('.wd'); if (!s) return; e.stopPropagation(); const v = await lookup(s.dataset.w).catch(() => null);
   if (!v) { toast(`"${s.dataset.w.replace(/[^\p{L}-]/gu, '')}" is not in the word list yet.`); return; }
-  dialog(html`<div class="word"><div style="font-size:3rem;line-height:1.1">${v.emoji || ''}</div><div class="w">${word(v)}</div>${sayAs(v)}<div>${tr(v)}</div>${v.plural ? html`<div class="small mute">Plural: ${v.plural}</div>` : ''}${v.forms ? html`<div class="small mute">${v.forms}</div>` : ''}<div class="row">${sayBtn(full(v))}${sayBtn(full(v), 'thorsten', true)}</div></div>`);
+  const box = dialog(html`<div class="word"><div style="font-size:3rem;line-height:1.1">${v.emoji || ''}</div><div class="w">${word(v)}</div>${sayAs(v)}<div>${tr(v)}</div>${v.plural ? html`<div class="small mute">Plural: ${v.plural}</div>` : ''}${v.forms ? html`<div class="small mute">${v.forms}</div>` : ''}<div class="row">${sayBtn(full(v))}${sayBtn(full(v), 'thorsten', true)}</div></div>`);
+  addEventListener('hashchange', () => box.close(), { once: true });
 }, true);
 export function dialog(body, label = 'Close') {
   const d = document.createElement('dialog'); d.innerHTML = html`${body}<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-x>${label}</button></div>`.s;

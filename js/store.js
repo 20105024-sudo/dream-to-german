@@ -111,7 +111,7 @@ async function doPush() {
     await up('daily', (Object.keys(s.dirty.daily).forEach((d) => { if (!s.daily[d]?.[device]) delete s.dirty.daily[d]; }), Object.keys(s.dirty.daily)), (d) => ({ day: d, device, ...s.daily[d][device] }), 'user_id,day,device');
     if (s.settingsDirty) { const sentSettings = JSON.stringify(s.settings); await call(`/rest/v1/profiles?user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { settings: s.settings } }); if (JSON.stringify(s.settings) === sentSettings) s.settingsDirty = false; }
     if (session?.uid === uid) { keep(slot(), s); sync.state = 'saved'; sync.at = Date.now(); }
-  } catch (e) { sync.state = e.signedOut ? 'signedout' : 'offline'; }
+  } catch (e) { { if (e.name !== 'TypeError' || !/fetch/.test(e.message)) console.warn('sync', e.message); sync.state = e.signedOut ? 'signedout' : 'offline'; } }
   tell();
 }
 export async function pull() {
@@ -128,7 +128,7 @@ export async function pull() {
     for (const x of g) { const l = st.progress[x.key]; if (!l || Date.parse(x.at) >= Date.parse(l.at)) st.progress[x.key] = { data: x.data, at: x.at }; }
     for (const x of d) if (x.device !== device || !st.daily[x.day]?.[device] || st.daily[x.day][device].xp < x.xp) (st.daily[x.day] ||= {})[x.device] = { xp: x.xp, reviews: x.reviews, seconds: x.seconds };
     st.since = top || null; keep(slot(), st); sync.state = 'saved'; sync.at = Date.now();
-  } catch (e) { sync.state = e.signedOut ? 'signedout' : 'offline'; }
+  } catch (e) { { if (e.name !== 'TypeError' || !/fetch/.test(e.message)) console.warn('sync', e.message); sync.state = e.signedOut ? 'signedout' : 'offline'; } }
   tell();
 }
 export async function start() { if (session) { await pull(); if (pending()) push(); } }

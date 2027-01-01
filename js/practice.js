@@ -17,7 +17,7 @@ const marked = (k) => store.set('day:' + day(), { [k]: 1 });
 
 /** Lessons the learner has opened, or the first one. */
 async function mine() {
-  const c = await data('course'), ready = c.units.filter((u) => u.ready); const open = ready.filter((u) => store.get('u:' + u.id)); const us = await Promise.all((open.length ? open : ready.slice(0, 1)).map((u) => data('units/' + u.id)));
+  const c = await data('course'), ready = [...c.units, ...(c.special || [])].filter((u) => u.ready); const open = ready.filter((u) => store.get('u:' + u.id)); const us = await Promise.all((open.length ? open : ready.slice(0, 1)).map((u) => data('units/' + u.id)));
   const lines = us.flatMap((u) => u.story.flatMap((e) => e.lines)).filter((l) => { const n = l.de.split(' ').length; return n >= 3 && n <= 10; });
   return { c, us, vocab: us.flatMap((u) => u.vocab), chunks: us.flatMap((u) => u.chunks || []), lines };
 }

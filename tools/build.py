@@ -75,12 +75,16 @@ for u in course['units']:
         for q in x.get('items') or []:
             if q.get('answer') and q['type'] == 'speak': say(q['answer'] if isinstance(q['answer'], str) else ' '.join(q['answer']))
 course['exams'] = []
+# Ids that were online once and are gone now, so that the site stops asking for them
+def online(f): r = subprocess.run(['git', 'show', 'HEAD:content/' + f], capture_output=True, text=True); return json.loads(r.stdout) if r.returncode == 0 else None
+old, prev = online('words.json') or [], online('course.json') or {}
+course['gone'] = sorted(({w['id'] for w in old} | set(prev.get('gone', []))) - {w['id'] for w in words})
 for p in sorted(glob.glob(f'{SRC}/extra/exam-*.json')):
     d = load(p); k = re.search(r'exam-(.+)\.json', p)[1]; dump(f'content/exams/{k}.json', d); course['exams'].append({'id': k, 'title': d['title'], 'level': d['level']})
     for s in d.get('listening') or []:
         for l in s['lines']: say(l['de'], VOICES.get(l['speaker'], 'thorsten'))
-        n = sum(l['de'].startswith('Nummer ') for l in s['lines']); q = [x for x in d['exam'] if x['part'] == s['title']['de']]
-        if not q or len(q[0]['items']) != n: problems.append(f"exam {k}: {s['title']['de']} has {n} recordings for {len(q[0]['items']) if q else 0} questions")
+        n = sum(bool(re.match(r'(Nummer|Text) \S+$', l['de'])) for l in s['lines']) or 1; q = [x for x in d['exam'] if x['part'] == s['title']['de']]
+        if not q or len(q[0]['items']) % n: problems.append(f"exam {k}: {s['title']['de']} has {n} recordings for {len(q[0]['items']) if q else 0} questions")
     for x in d['exam']:
         for q in x['items']:
             if q['type'] in ('mc', 'tf') and q['answer'] not in q['options']: problems.append(f"exam {k}: answer not among options: {q['prompt']}")

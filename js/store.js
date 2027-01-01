@@ -29,7 +29,9 @@ export function setSettings(o) { Object.assign(st.settings, o); st.settingsDirty
 export const card = (id) => st.cards[id];
 export const cards = () => st.cards;
 export function review(id, r) { const c = srs.rate(st.cards[id], r); const { days, ...row } = c; st.cards[id] = row; st.dirty.cards[id] = 1; bump({ reviews: 1, xp: r > 1 ? 2 : 1 }); return c; }
-export const due = (now = Date.now()) => Object.keys(st.cards).filter((id) => Date.parse(st.cards[id].due) <= now).sort((a, b) => srs.recall(st.cards[a], now) - srs.recall(st.cards[b], now));
+// Words taken out of a lesson later: their history stays saved, but they are no longer asked.
+let gone = new Set(); export const forget = (ids) => { gone = new Set(ids || []); };
+export const due = (now = Date.now()) => Object.keys(st.cards).filter((id) => !gone.has(id) && Date.parse(st.cards[id].due) <= now).sort((a, b) => srs.recall(st.cards[a], now) - srs.recall(st.cards[b], now));
 export const get = (key) => st.progress[key]?.data;
 export function set(key, data) { st.progress[key] = { data: { ...(st.progress[key]?.data || {}), ...data }, at: new Date().toISOString() }; st.dirty.progress[key] = 1; save(); dispatchEvent(new CustomEvent('dtg:progress')); }
 export function bump({ xp = 0, reviews = 0, seconds = 0 }) {

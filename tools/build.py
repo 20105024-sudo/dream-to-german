@@ -58,6 +58,7 @@ for u in course['units'] + course['special']:
     for e in d['story']: art.add(f"scene-{e['scene']}.svg")
     for g in d['grammar']:
         for x in g.get('examples') or []: say(x['de'], 'kerstin')
+    for f in d.get('figures') or []: art.add(f['art'])
     if d.get('figure'):
         art.update((d['figure']['art'], d['figure']['artBlank'])); [say(full(l)) for l in d['figure']['labels']]
     s = d.get('sound')

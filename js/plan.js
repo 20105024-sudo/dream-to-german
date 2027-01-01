@@ -17,7 +17,7 @@ export function fit(units, done, level, date, today) {
   if (days !== null && days <= 0) return { state: 'past', n, days, soonest, rows: [] };
   const want = days === null ? 3.5 : rate(days), tight = want > MOST, h = Math.min(MOST, Math.max(LEAST, want));
   let at = 0; const rows = []; todo.forEach((u, i) => { rows.push({ u, from: addDays(today, Math.floor(at)) }); at += need(u) / h; if (todo[i + 1] && todo[i + 1].level !== u.level) { rows.push({ mock: u.level, from: addDays(today, Math.floor(at)) }); at += 1; } });
-  return { state: !n ? 'ready' : tight ? 'tight' : days === null ? 'open' : 'ok', n, days, per: n ? total / h / n : 0, hours: n ? Math.min(MOST, Math.ceil(h * 4 - .2) / 4) : 1.5, rows, ends: addDays(today, Math.ceil(at - 1e-9)), soonest, date };
+  return { state: !n ? 'ready' : tight ? 'tight' : days === null ? 'open' : 'ok', n, days, per: n ? total / h / n : 0, hours: n ? Math.min(MOST, Math.round(h * 4) / 4) : 1.5, rows, ends: addDays(today, Math.ceil(at - 1e-9)), soonest, date };
 }
 export const isUnitDone = (id) => { const s = store.get('u:' + id) || {}; return ['story', 'words', 'sound', 'grammar', 'practice', 'input', 'output'].every((k) => s[k]); };
 export const myPlan = (c) => { const s = store.settings(); return fit(c.units, isUnitDone, s.exam, s.examDate || null, day()); };

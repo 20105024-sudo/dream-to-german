@@ -8,6 +8,7 @@ import { quiz, result } from './quiz.js';
 import { lineView, playAll } from './app.js';
 
 const GAMES = {
+  kein: ['kein or nicht?', 'kein না nicht?', 'Say no in German, with the reason each time', 'gerda-happy'],
   artikel: ['der, die or das?', 'der, die না das?', 'Article sprint: tap the right one, fast', 'mira-think'], diktat: ['Dictation', 'শুনে লেখা', 'Hear a sentence and write it down', 'krueger-neutral'], satz: ['Build a sentence', 'বাক্য গড়ুন', 'Put the sentence together', 'jonas-helmet'],
   hoeren: ['What does it mean?', 'অর্থ কী?', 'Understand it by ear, no text', 'nusrat-happy'], zahlen: ['Hear the number', 'সংখ্যা শুনুন', 'Prices, years and phone numbers at speed', 'yilmaz-happy'], sprechen: ['Speak aloud', 'জোরে বলুন', 'Say it, the microphone checks it', 'rafi-laugh'],
   shadow: ['Listen and repeat', 'শুনুন আর বলুন', 'Hear a line of a story, then say it yourself', 'kwame-happy'], schreiben: ['Write the word', 'শব্দটা লিখুন', 'Write the German word from memory', 'schmidt-neutral'],
@@ -44,7 +45,9 @@ async function play(g) {
   const sentences = [...m.chunks.map((x) => ({ ...x, voice: 'thorsten' })), ...m.lines.map((l) => ({ ...l, voice: m.c.voices[l.speaker] || 'thorsten' }))];
   const others = (v) => shuffle(m.vocab.filter((x) => x.id !== v.id && x.en !== v.en)).sort((a, b) => (b.pos === v.pos) - (a.pos === v.pos)).slice(0, 3);
   const weak = (vs) => shuffle(vs).sort((a, b) => (store.card(a.id)?.s ?? 99) - (store.card(b.id)?.s ?? 99));
+  const kein = g === 'kein' ? (await data('test')).kein : [];
   const make = {
+    kein: () => pick(kein, 10).map((x) => ({ t: 'choice', label: 'Which word is missing?', ask: x.q, askLang: 'de', bn: store.settings().help === 'en' ? '' : x.bn, options: ['nicht', 'kein', 'keine', 'keinen'], a: x.a, reveal: x.q.replace('___', x.a), why: `${x.w} (${x.en})` })),
     artikel: () => pick(m.vocab.filter((v) => ['der', 'die', 'das'].includes(v.article)), 15).map((v) => ({ t: 'choice', cls: 'three', label: meaning(v), ask: `___ ${v.de}`, askLang: 'de', options: ['der', 'die', 'das'], a: v.article, reveal: full(v) })),
     diktat: () => pick(sentences.filter((s) => s.de.split(' ').length <= 8), 8).map((s) => ({ t: 'type', label: 'Listen and write.', ask: '', say: s.de, voice: s.voice, a: [s.de], why: meaning(s) })),
     satz: () => pick(sentences.filter((s) => { const n = s.de.split(' ').length; return n >= 3 && n <= 8 && !/[,;:…]|[.!?] /.test(s.de); }), 10).map((s) => ({ t: 'order', ask: meaning(s), label: 'Build this sentence.', words: s.de.replace(/[.!?]$/, '').split(' '), a: s.de })),

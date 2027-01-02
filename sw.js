@@ -1,5 +1,5 @@
 // Pages and lessons: newest first, saved copy when offline. Sound, pictures and fonts: saved copy first.
-const V = 'v1', KEEP = 'media-v1', SHELL = ['./', 'index.html', 'css/app.css', ...['theme', 'app', 'util', 'srs', 'store', 'audio', 'ui', 'quiz', 'practice', 'tools', 'account', 'mock', 'plan', 'level', 'germany'].map((f) => `js/${f}.js`), ...['course', 'words', 'sounds', 'tools', 'numbers', 'test'].map((f) => `content/${f}.json`), 'fonts/gidole.woff2', 'fonts/source-sans.woff2', 'fonts/anek-bangla.woff2'];
+const V = 'v1', KEEP = 'media-v1', SHELL = ['./', 'index.html', 'css/app.css', 'css/rank.css', ...['theme', 'app', 'util', 'srs', 'store', 'audio', 'ui', 'quiz', 'practice', 'tools', 'account', 'mock', 'plan', 'level', 'germany', 'rank', 'game', 'emblem', 'countries'].map((f) => `js/${f}.js`), ...['course', 'words', 'sounds', 'tools', 'numbers', 'test', 'gifts'].map((f) => `content/${f}.json`), 'fonts/gidole.woff2', 'fonts/source-sans.woff2', 'fonts/anek-bangla.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== KEEP).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

@@ -34,9 +34,11 @@ let gone = new Set(); export const forget = (ids) => { gone = new Set(ids || [])
 export const due = (now = Date.now()) => Object.keys(st.cards).filter((id) => !gone.has(id) && Date.parse(st.cards[id].due) <= now).sort((a, b) => srs.recall(st.cards[a], now) - srs.recall(st.cards[b], now));
 export const get = (key) => st.progress[key]?.data;
 export function set(key, data) { st.progress[key] = { data: { ...(st.progress[key]?.data || {}), ...data }, at: new Date().toISOString() }; st.dirty.progress[key] = 1; save(); dispatchEvent(new CustomEvent('dtg:progress')); }
-export function bump({ xp = 0, reviews = 0, seconds = 0 }) {
-  const d = day(); const e = ((st.daily[d] ||= {})[device] ||= { xp: 0, reviews: 0, seconds: 0 });
-  e.xp += xp; e.reviews += reviews; e.seconds += Math.round(seconds); st.dirty.daily[d] = 1; save();
+/** plain: do not double; on: another day than today (streak shield). */
+export function bump({ xp = 0, reviews = 0, seconds = 0, plain = false, on = day() }) {
+  if (!plain && (st.progress.game?.data.boost || 0) > Date.now()) xp *= 2;
+  const e = ((st.daily[on] ||= {})[device] ||= { xp: 0, reviews: 0, seconds: 0 });
+  e.xp += xp; e.reviews += reviews; e.seconds += Math.round(seconds); st.dirty.daily[on] = 1; save();
 }
 export const onDay = (d) => Object.values(st.daily[d] || {}).reduce((a, e) => ({ xp: a.xp + e.xp, reviews: a.reviews + e.reviews, seconds: a.seconds + e.seconds }), { xp: 0, reviews: 0, seconds: 0 });
 export function streak() { let d = day(), n = 0; if (!onDay(d).xp) d = addDays(d, -1); while (onDay(d).xp) { n++; d = addDays(d, -1); } return n; }
@@ -93,6 +95,10 @@ export async function deleteAccount() {
   clearTimeout(timer); localStorage.removeItem(slot()); localStorage.removeItem('dtg:session'); session = null; st = empty(); dispatchEvent(new CustomEvent('dtg:user'));
 }
 export const pending = () => Object.values(st.dirty).reduce((n, o) => n + Object.keys(o).length, 0) + (st.settingsDirty ? 1 : 0);
+
+/** Ranking functions of the database; they answer only to signed-in learners. */
+export const rpc = (name, body = {}) => call('/rest/v1/rpc/' + name, { method: 'POST', body });
+export const fn = (name, body) => call('/functions/v1/' + name, { method: 'POST', body });
 
 let pushing;
 /** Uploads what changed. Anything that changes during an upload goes up in the next one. */

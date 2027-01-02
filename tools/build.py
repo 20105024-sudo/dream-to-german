@@ -119,6 +119,7 @@ for l in test['levels']:
     for q in l['lang'] + l['read'] + l['hear']:
         if len(set(q['o'])) != 4: problems.append(f"level test {l['id']}: options repeat: {q['q']}")
 for q in test['kein']: say(q['q'].replace('___', q['a']))
+gifts = load('src/gifts.json'); dump('content/gifts.json', gifts); [say(full(w)) for w in gifts]
 tools = load('src/tools.json')
 for w in tools['long']:
     w.setdefault('word', ''.join(p[1].lower() if i else p[1][0].upper() + p[1][1:] for i, p in enumerate(w['parts'])))
